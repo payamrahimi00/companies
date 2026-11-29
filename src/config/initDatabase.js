@@ -1,73 +1,88 @@
 const bcrypt = require('bcryptjs');
-const { db } = require('./database');
+const { query } = require('./database');
 
-function initDatabase() {
-    db.exec(`
+async function initDatabase() {
+    await query(`
         CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            role TEXT NOT NULL
-        );
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            username VARCHAR(191) NOT NULL UNIQUE,
+            password_hash VARCHAR(255) NOT NULL,
+            role VARCHAR(32) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+    await query(`
         CREATE TABLE IF NOT EXISTS tanks (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT UNIQUE NOT NULL,
-            capacity REAL NOT NULL,
-            initial_level REAL NOT NULL DEFAULT 0
-        );
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL UNIQUE,
+            capacity DOUBLE NOT NULL,
+            initial_level DOUBLE NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+    await query(`
+        CREATE TABLE IF NOT EXISTS vehicles (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            plate VARCHAR(40) NOT NULL UNIQUE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+    await query(`
+        CREATE TABLE IF NOT EXISTS drivers (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL UNIQUE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+    await query(`
         CREATE TABLE IF NOT EXISTS movements (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            type TEXT NOT NULL,
-            date TEXT NOT NULL,
-            tank_id INTEGER NOT NULL REFERENCES tanks(id),
-            liters REAL NOT NULL,
-            plate TEXT,
-            driver TEXT,
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            \`type\` VARCHAR(8) NOT NULL,
+            \`date\` VARCHAR(32) NOT NULL,
+            tank_id INT UNSIGNED NOT NULL,
+            liters DOUBLE NOT NULL,
+            plate VARCHAR(40),
+            driver VARCHAR(100),
             source TEXT,
             notes TEXT,
-            created_by TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        );
-        CREATE TABLE IF NOT EXISTS vehicles (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            plate TEXT UNIQUE NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS drivers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT UNIQUE NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_movements_tank_id ON movements(tank_id);
-        CREATE INDEX IF NOT EXISTS idx_movements_date ON movements(date);
-        CREATE INDEX IF NOT EXISTS idx_movements_type ON movements(type);
+            created_by VARCHAR(191),
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_movements_tank_id (tank_id),
+            INDEX idx_movements_date (\`date\`),
+            INDEX idx_movements_type (\`type\`),
+            CONSTRAINT fk_movements_tank
+                FOREIGN KEY (tank_id) REFERENCES tanks(id)
+                ON UPDATE CASCADE ON DELETE RESTRICT
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `);
 
-    // Only create starter accounts when they do not already exist. Existing
-    // password hashes are never replaced during deployment or restart.
-    const userExists = db.prepare('SELECT 1 FROM users WHERE username = ?');
-    const insertUser = db.prepare(
-        'INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)'
-    );
-
-    for (const account of [
+    const accounts = [
         { username: 'admin', env: 'ADMIN_PASSWORD', role: 'admin', devPassword: 'admin1234' },
         { username: 'boss', env: 'BOSS_PASSWORD', role: 'boss', devPassword: 'boss1234' }
-    ]) {
-        if (userExists.get(account.username)) continue;
-        const password = process.env[account.env] || (process.env.NODE_ENV === 'production' ? '' : account.devPassword);
+    ];
+
+    for (const account of accounts) {
+        const existing = await query(
+            'SELECT 1 FROM users WHERE username = ? LIMIT 1',
+            [account.username]
+        );
+        if (existing.length > 0) continue;
+
+        const password = process.env[account.env] ||
+            (process.env.NODE_ENV === 'production' ? '' : account.devPassword);
         if (!password) {
             throw new Error(`Missing ${account.env}: required to create the initial ${account.username} account`);
         }
-        insertUser.run(account.username, bcrypt.hashSync(password, 12), account.role);
+
+        await query(
+            'INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)',
+            [account.username, bcrypt.hashSync(password, 12), account.role]
+        );
     }
 
-    if (db.prepare('SELECT COUNT(*) AS count FROM tanks').get().count === 0) {
-        const insertTank = db.prepare('INSERT INTO tanks (name, capacity) VALUES (?, ?)');
-        insertTank.run('مخزن ۱', 5000);
-        insertTank.run('مخزن ۲', 5000);
+    const tankCount = await query('SELECT COUNT(*) AS count FROM tanks');
+    if (Number(tankCount[0].count) === 0) {
+        await query('INSERT INTO tanks (name, capacity) VALUES (?, ?)', ['مخزن ۱', 5000]);
+        await query('INSERT INTO tanks (name, capacity) VALUES (?, ?)', ['مخزن ۲', 5000]);
     }
 
-    const integrity = db.pragma('quick_check', { simple: true });
-    if (integrity !== 'ok') throw new Error(`SQLite integrity check failed: ${integrity}`);
+    await query('SELECT 1');
 }
 
 module.exports = initDatabase;

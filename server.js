@@ -2,7 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const path = require('path');
-const { db, databasePath, closeDatabase } = require('./src/config/database');
+const { closeDatabase, connectDatabase, databaseName } = require('./database/mysql');
 const initDatabase = require('./src/config/initDatabase');
 
 if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
@@ -13,11 +13,8 @@ if (!process.env.JWT_SECRET) {
     process.env.JWT_SECRET = 'development-only-secret-change-me';
 }
 
-// Initialize and validate SQLite before accepting incoming requests.
-initDatabase();
-
 const app = express();
-const PORT = Number(process.env.PORT) || 80;
+const PORT = Number(process.env.PORT) || 3000;
 app.disable('x-powered-by');
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
@@ -26,7 +23,7 @@ app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/health', (req, res) => {
-    res.json({ status: 'ok', database: 'sqlite' });
+    res.json({ status: 'ok', database: 'mysql' });
 });
 
 app.use('/api', require('./routes/api'));
@@ -41,27 +38,42 @@ app.use((error, req, res, next) => {
     res.status(500).json({ error: 'خطای داخلی سرور' });
 });
 
-const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Gasoil server listening on ${PORT}`);
-    console.log(`SQLite database initialized at ${databasePath}`);
-});
+async function startServer() {
+    await connectDatabase();
+    await initDatabase();
 
-let shuttingDown = false;
-function shutdown(signal) {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    console.log(`${signal} received; shutting down gracefully.`);
-    server.close(() => {
-        try {
-            closeDatabase();
-            process.exit(0);
-        } catch (error) {
-            console.error('Error closing SQLite:', error.message);
-            process.exit(1);
-        }
+    const server = app.listen(PORT, '0.0.0.0', () => {
+        console.log(`Gasoil server listening on ${PORT}`);
+        console.log(`MySQL database initialized: ${databaseName}`);
     });
-    setTimeout(() => process.exit(1), 10000).unref();
+
+    let shuttingDown = false;
+    function shutdown(signal) {
+        if (shuttingDown) return;
+        shuttingDown = true;
+        console.log(`${signal} received; shutting down gracefully.`);
+        server.close(async () => {
+            try {
+                await closeDatabase();
+                process.exit(0);
+            } catch (error) {
+                console.error('Error closing MySQL:', error.message);
+                process.exit(1);
+            }
+        });
+        setTimeout(() => process.exit(1), 10000).unref();
+    }
+
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+startServer().catch(async error => {
+    console.error('Failed to start server:', error.message);
+    try {
+        await closeDatabase();
+    } catch (closeError) {
+        console.error('Error closing MySQL after startup failure:', closeError.message);
+    }
+    process.exitCode = 1;
+});
