@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17365d"><title>مدیریت مخازن گازوئیل</title><link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="topbar">
+    <button class="btn btn-outline mobile-menu-toggle" id="mobileMenuToggle" aria-expanded="false" aria-controls="sidebarPanel" onclick="toggleMobileSidebar()">☰ <span>منو</span></button>
+    <h1>⛽ مدیریت مخازن گازوئیل</h1>
+    <div class="topbar-right">
+        <span class="save-status" id="userLabel">👤 ...</span>
+        <button class="btn btn-outline btn-xs" onclick="logout()">خروج</button>
+    </div>
+</header>
+<div class="layout">
+    <aside class="sidebar" id="sidebarPanel">
+        <section class="card">
+            <h2>➕ ثبت تراکنش</h2>
+            <div class="type-switcher">
+                <button type="button" class="type-btn active" data-type="out" onclick="setMovementType('out')">🚛 خروج</button>
+                <button type="button" class="type-btn" data-type="in" onclick="setMovementType('in')">⛽ شارژ</button>
+            </div>
+            <form onsubmit="return false;">
+                <input type="hidden" id="movementType" value="out">
+                <div class="form-group"><label>تاریخ:</label><input type="text" id="dateInput" placeholder="۱۴۰۵/۰۱/۰۱"></div>
+                <div class="form-group"><label>مخزن:</label><select id="tankSelect"></select></div>
+                <div id="outFields">
+                    <div class="form-group"><label>پلاک خودرو:</label><input type="text" id="plateInput" list="vehiclesDatalist"><datalist id="vehiclesDatalist"></datalist></div>
+                    <div class="form-group"><label>راننده:</label><input type="text" id="driverInput" list="driversDatalist"><datalist id="driversDatalist"></datalist></div>
+                </div>
+                <div id="inFields" style="display:none;"><div class="form-group"><label>منبع:</label><input type="text" id="sourceInput" placeholder="پالایشگاه..."></div></div>
+                <div class="form-group"><label>مقدار (لیتر):</label><input type="number" id="litersInput" min="0.01" step="any"></div>
+                <div class="form-group"><label>توضیحات:</label><input type="text" id="notesInput"></div>
+                <button class="btn btn-primary btn-block" onclick="saveMovement()">💾 ثبت</button>
+            </form>
+        </section>
+        <section class="card">
+            <div class="card-header"><h2>🛢️ مخازن</h2><button class="btn btn-success btn-xs" onclick="openTankModal()">➕</button></div>
+            <div id="tanksList" class="mini-list"></div>
+        </section>
+        <section class="card">
+            <h2>🚛 ماشین‌ها</h2>
+            <div class="form-row"><input type="text" id="newPlate" placeholder="پلاک"><button class="btn btn-success" onclick="addVehicle()">➕</button></div>
+            <div id="vehiclesList" class="mini-list"></div>
+        </section>
+        <section class="card">
+            <h2>👤 راننده‌ها</h2>
+            <div class="form-row"><input type="text" id="newDriverName" placeholder="نام"><button class="btn btn-success" onclick="addDriver()">➕</button></div>
+            <div id="driversList" class="mini-list"></div>
+        </section>
+    </aside>
+    <main class="reports" id="dashboardMain">
+        <section class="tanks-section" id="tanksSection">
+            <div class="card-header"><h2>🛢️ وضعیت مخازن</h2><span class="muted" id="totalMeta"></span></div>
+            <div class="tanks-grid" id="tanksGrid"></div>
+        </section>
+        <section class="card filter-card" id="reportsFilter">
+            <h2>📅 بازه گزارش</h2>
+            <div class="filter-row">
+                <div class="form-group" style="margin:0; flex:1;"><label>از:</label><input type="text" id="fromDate" placeholder="۱۴۰۵/۰۱/۰۱" onchange="renderReports()"></div>
+                <div class="form-group" style="margin:0; flex:1;"><label>تا:</label><input type="text" id="toDate" placeholder="۱۴۰۵/۱۲/۲۹" onchange="renderReports()"></div>
+                <button class="btn btn-outline" onclick="clearFilter()">همه</button>
+            </div>
+        </section>
+        <section class="summary-grid" id="summaryGrid"></section>
+        <section class="card report-section" id="vehicleReport"><div class="card-header"><h2>🚛 گزارش ماشین</h2></div><div class="table-wrap"><table class="report-table" id="vTable"><thead><tr><th>پلاک</th><th>نوبت</th><th>خروج (L)</th></tr></thead><tbody></tbody></table></div></section>
+        <section class="card report-section" id="driverReport"><div class="card-header"><h2>👤 گزارش راننده</h2></div><div class="table-wrap"><table class="report-table" id="dTable"><thead><tr><th>راننده</th><th>نوبت</th><th>خروج (L)</th></tr></thead><tbody></tbody></table></div></section>
+        <section class="card report-section" id="transactionsSection"><div class="card-header"><h2>📋 ریز تراکنش</h2><div class="form-row"><button class="btn btn-outline btn-xs" onclick="exportCSV()">📊 CSV</button><button class="btn btn-outline btn-xs" onclick="exportBackup()">💾 بکاپ</button><button class="btn btn-outline btn-xs" onclick="document.getElementById('restoreFile').click()">📁 بازیابی</button><input type="file" id="restoreFile" accept=".json,application/json" hidden onchange="restoreBackup(event)"></div></div><div class="table-wrap"><table class="report-table" id="mTable"><thead><tr><th>نوع</th><th>تاریخ</th><th>مخزن</th><th>لیتر</th><th>پلاک/منبع</th><th>راننده</th><th>عملیات</th></tr></thead><tbody></tbody></table></div></section>
+    </main>
+</div>
+<div id="tankModal" class="modal" hidden>
+    <div class="modal-content">
+        <h2 id="tankModalTitle">افزودن مخزن</h2><input type="hidden" id="tankEditId">
+        <div class="form-group"><label>نام:</label><input type="text" id="tankName"></div>
+        <div class="form-group"><label>ظرفیت (L):</label><input type="number" id="tankCapacity" value="5000"></div>
+        <div class="form-group"><label>موجودی اولیه (L):</label><input type="number" id="tankInitial" value="0"></div>
+        <div class="modal-actions"><button class="btn btn-primary" onclick="saveTank()">💾 ذخیره</button><button class="btn btn-outline" onclick="document.getElementById('tankModal').hidden=true">انصراف</button></div>
+    </div>
+</div>
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar(false)" aria-hidden="true"></div>
+<nav class="mobile-bottom-nav" aria-label="ناوبری سریع"><button type="button" onclick="mobileNavigate('dashboardMain')"><span>▦</span><small>داشبورد</small></button><button type="button" onclick="mobileNavigate('sidebarPanel', true)"><span>＋</span><small>ثبت</small></button><button type="button" onclick="mobileNavigate('transactionsSection')"><span>≡</span><small>گزارش</small></button></nav>
+<div id="toast" class="toast"></div>
+<script src="/js/app.js"></script>
+<script src="/js/responsive.js"></script>
+</body>
+</html>

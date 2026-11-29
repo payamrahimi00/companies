@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>ورود | مدیریت مخازن</title>
+<style>
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #17365d 0%, #0f2542 100%); font-family: Tahoma, Vazirmatn, sans-serif; color: #fff; }
+.login-card { background: #fff; color: #243247; padding: 40px 32px; border-radius: 16px; width: 90%; max-width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+.login-card h1 { margin: 0 0 8px; font-size: 22px; color: #17365d; }
+.login-card p { margin: 0 0 24px; color: #64748b; font-size: 13px; }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 12px; color: #64748b; margin-bottom: 6px; }
+.form-group input { width: 100%; padding: 12px 14px; border: 1px solid #d8dee8; border-radius: 8px; font-family: inherit; font-size: 14px; }
+.form-group input:focus { outline: 2px solid #eaf1f8; border-color: #17365d; }
+.btn-login { width: 100%; padding: 12px; background: #17365d; color: #fff; border: none; border-radius: 8px; font-family: inherit; font-size: 14px; font-weight: bold; cursor: pointer; margin-top: 8px; }
+.btn-login:hover { background: #244d79; }
+.error { background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; display: none; }
+.error.show { display: block; }
+
+@media(max-width:480px){body{padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));min-height:100dvh}.login-card{padding:28px 22px;width:100%;max-width:420px;border-radius:14px}.login-card h1{font-size:clamp(18px,5vw,22px)}.form-group input{min-height:46px}.btn-login{min-height:48px}}
+@media(max-width:320px){.login-card{padding:22px 16px}.login-card h1{font-size:17px}}
+</style>
+<meta name="theme-color" content="#17365d"></head>
+<body>
+<form class="login-card" id="loginForm">
+    <h1>⛽ مدیریت مخازن گازوئیل</h1>
+    <p>لطفاً وارد حساب خود شوید</p>
+    <div class="error" id="errorBox"></div>
+    <div class="form-group"><label for="username">نام کاربری:</label><input type="text" id="username" required></div>
+    <div class="form-group"><label for="password">رمز عبور:</label><input type="password" id="password" required></div>
+    <button type="submit" class="btn-login" id="loginBtn">ورود</button>
+</form>
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('errorBox');
+    const btn = document.getElementById('loginBtn');
+    err.classList.remove('show');
+    btn.disabled = true; btn.textContent = 'در حال ورود...';
+    try {
+        const res = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: document.getElementById('username').value, password: document.getElementById('password').value }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'خطا');
+        window.location.href = '/';
+    } catch (e) {
+        err.textContent = e.message; err.classList.add('show');
+        btn.disabled = false; btn.textContent = 'ورود';
+    }
+});
+</script>
+</body>
+</html>

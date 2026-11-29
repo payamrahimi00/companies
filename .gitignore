@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+keyapi.env
+__pycache__/
+*.py[cod]
+npm-debug.log*
+.DS_Store
+# SQLite files are runtime data; keep them out of source-control deployments.
+database/*.db
+database/*.db-shm
+database/*.db-wal
