@@ -8,7 +8,7 @@ Persian-language fuel tank management application built with Node.js, Express, a
 2. Copy `.env.example` to `.env` and set a private `JWT_SECRET`, `ADMIN_PASSWORD`, and `BOSS_PASSWORD`.
 3. Install dependencies: `npm ci`.
 4. Start the application: `npm start`.
-5. Open `http://localhost:3000`.
+5. Open `http://localhost` (the default port is 80; set `PORT` to override it).
 
 The database is created automatically at `database/gasoil.db` unless `DATABASE_PATH` is set. Relative `DATABASE_PATH` values are resolved from the project root. Existing database files are not reset during startup.
 
