@@ -2,8 +2,6 @@ require('dotenv').config();
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const path = require('path');
-const { closeDatabase, connectDatabase, databaseName } = require('./database/mysql');
-const initDatabase = require('./src/config/initDatabase');
 
 if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET must be configured in production.');
@@ -23,10 +21,10 @@ app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/api/health', (req, res) => {
-    res.json({ status: 'ok', database: 'mysql' });
+    res.json({ status: 'ok', storage: 'memory' });
 });
 
-app.use('/api', require('./routes/api'));
+app.use('/api', require('./routes/memoryApi'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'مسیر API پیدا نشد' }));
 
 app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
@@ -38,13 +36,10 @@ app.use((error, req, res, next) => {
     res.status(500).json({ error: 'خطای داخلی سرور' });
 });
 
-async function startServer() {
-    await connectDatabase();
-    await initDatabase();
-
+function startServer() {
     const server = app.listen(PORT, '0.0.0.0', () => {
         console.log(`Gasoil server listening on ${PORT}`);
-        console.log(`MySQL database initialized: ${databaseName}`);
+        console.log('Using in-memory JavaScript storage; data will reset when the server restarts.');
     });
 
     let shuttingDown = false;
@@ -52,15 +47,7 @@ async function startServer() {
         if (shuttingDown) return;
         shuttingDown = true;
         console.log(`${signal} received; shutting down gracefully.`);
-        server.close(async () => {
-            try {
-                await closeDatabase();
-                process.exit(0);
-            } catch (error) {
-                console.error('Error closing MySQL:', error.message);
-                process.exit(1);
-            }
-        });
+        server.close(() => process.exit(0));
         setTimeout(() => process.exit(1), 10000).unref();
     }
 
@@ -68,12 +55,4 @@ async function startServer() {
     process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-startServer().catch(async error => {
-    console.error('Failed to start server:', error.message);
-    try {
-        await closeDatabase();
-    } catch (closeError) {
-        console.error('Error closing MySQL after startup failure:', closeError.message);
-    }
-    process.exitCode = 1;
-});
+startServer();
